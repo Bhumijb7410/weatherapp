@@ -1,0 +1,316 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Application</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #141e30, #243b55);
+    color: white;
+}
+
+.container {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255,255,255,0.12);
+    padding: 30px 22px;
+    border-radius: 22px;
+    text-align: center;
+    box-shadow: 0 10px 35px rgba(0,0,0,0.3);
+}
+
+h1 {
+    margin-bottom: 25px;
+    font-size: 27px;
+}
+
+.search {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 25px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    outline: none;
+    font-size: 15px;
+}
+
+button {
+    padding: 13px 17px;
+    border: none;
+    border-radius: 10px;
+    background: #00c6ff;
+    color: #10243b;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #00a8dc;
+}
+
+.weather-icon {
+    font-size: 75px;
+    margin: 15px 0;
+}
+
+.temperature {
+    font-size: 55px;
+    font-weight: bold;
+}
+
+.condition {
+    font-size: 21px;
+    margin: 10px 0;
+}
+
+.city {
+    font-size: 23px;
+    margin-bottom: 25px;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.detail-box {
+    background: rgba(255,255,255,0.13);
+    padding: 17px 8px;
+    border-radius: 12px;
+}
+
+.detail-box p {
+    margin-top: 8px;
+    font-size: 17px;
+}
+
+.message {
+    margin-top: 15px;
+    font-size: 14px;
+    color: #ffd6a5;
+}
+
+.footer {
+    margin-top: 25px;
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.hidden {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🌤 Weather App</h1>
+
+    <div class="search">
+        <input type="text" id="cityInput"
+        placeholder="Enter city name...">
+
+        <button onclick="getWeather()">Search</button>
+    </div>
+
+    <div id="weatherResult" class="hidden">
+
+        <div class="weather-icon" id="icon">☀️</div>
+
+        <div class="temperature" id="temperature">
+            --°C
+        </div>
+
+        <div class="condition" id="condition">
+            Weather Condition
+        </div>
+
+        <div class="city" id="city">
+            City Name
+        </div>
+
+        <div class="details">
+
+            <div class="detail-box">
+                💧 Humidity
+                <p id="humidity">--%</p>
+            </div>
+
+            <div class="detail-box">
+                🌬 Wind Speed
+                <p id="wind">-- km/h</p>
+            </div>
+
+            <div class="detail-box">
+                🌡 Feels Like
+                <p id="feels">--°C</p>
+            </div>
+
+            <div class="detail-box">
+                🌧 Precipitation
+                <p id="rain">-- mm</p>
+            </div>
+
+        </div>
+    </div>
+
+    <p class="message" id="message">
+        Search a city to check its weather.
+    </p>
+
+    <div class="footer">
+        Weather data powered by Open-Meteo
+    </div>
+
+</div>
+
+<script>
+
+async function getWeather() {
+
+    const cityName = document.getElementById("cityInput")
+        .value.trim();
+
+    const message = document.getElementById("message");
+    const result = document.getElementById("weatherResult");
+
+    if (!cityName) {
+        message.innerText = "Please enter a city name!";
+        return;
+    }
+
+    message.innerText = "Loading weather...";
+    result.classList.add("hidden");
+
+    try {
+
+        // Find city coordinates
+        const geoResponse = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=en&format=json`
+        );
+
+        if (!geoResponse.ok) {
+            throw new Error("Unable to search city.");
+        }
+
+        const geoData = await geoResponse.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+            throw new Error("City not found. Try another city.");
+        }
+
+        const place = geoData.results[0];
+
+        const latitude = place.latitude;
+        const longitude = place.longitude;
+
+        // Get weather information
+        const weatherResponse = await fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m`
+        );
+
+        if (!weatherResponse.ok) {
+            throw new Error("Unable to get weather data.");
+        }
+
+        const weatherData = await weatherResponse.json();
+        const weather = weatherData.current;
+
+        // Weather conditions
+        const codes = {
+            0: ["Clear Sky", "☀️"],
+            1: ["Mainly Clear", "🌤"],
+            2: ["Partly Cloudy", "⛅"],
+            3: ["Overcast", "☁️"],
+            45: ["Foggy", "🌫"],
+            48: ["Foggy", "🌫"],
+            51: ["Light Drizzle", "🌦"],
+            53: ["Drizzle", "🌦"],
+            55: ["Heavy Drizzle", "🌧"],
+            61: ["Light Rain", "🌦"],
+            63: ["Rain", "🌧"],
+            65: ["Heavy Rain", "🌧"],
+            71: ["Light Snow", "🌨"],
+            73: ["Snow", "❄️"],
+            75: ["Heavy Snow", "❄️"],
+            80: ["Rain Showers", "🌦"],
+            81: ["Rain Showers", "🌧"],
+            82: ["Heavy Showers", "⛈"],
+            95: ["Thunderstorm", "⛈"],
+            96: ["Thunderstorm with Hail", "⛈"],
+            99: ["Heavy Thunderstorm", "⛈"]
+        };
+
+        const info = codes[weather.weather_code] ||
+            ["Unknown Weather", "🌡️"];
+
+        // Display data
+        document.getElementById("icon").innerText = info[1];
+
+        document.getElementById("temperature").innerText =
+            Math.round(weather.temperature_2m) + "°C";
+
+        document.getElementById("condition").innerText =
+            info[0];
+
+        document.getElementById("city").innerText =
+            place.name + ", " + (place.country || "");
+
+        document.getElementById("humidity").innerText =
+            weather.relative_humidity_2m + "%";
+
+        document.getElementById("wind").innerText =
+            weather.wind_speed_10m + " km/h";
+
+        document.getElementById("feels").innerText =
+            Math.round(weather.apparent_temperature) + "°C";
+
+        document.getElementById("rain").innerText =
+            weather.precipitation + " mm";
+
+        result.classList.remove("hidden");
+        message.innerText = "";
+
+    } catch (error) {
+
+        message.innerText = error.message;
+    }
+}
+
+// Search using Enter key
+document.getElementById("cityInput")
+.addEventListener("keydown", function(event) {
+
+    if (event.key === "Enter") {
+        getWeather();
+    }
+
+});
+
+</script>
+
+</body>
+</html>
